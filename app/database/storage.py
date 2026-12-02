@@ -53,3 +53,17 @@ def cache_page(url: str, title: str, text: str):
     with connect() as db:
         db.execute("INSERT OR REPLACE INTO page_cache VALUES(?,?,?,?)",
                    (url, title, text, datetime.now(timezone.utc).isoformat()))
+
+def recover_interrupted_jobs():
+    with connect() as db:
+        cursor = db.execute(
+            """
+            UPDATE jobs
+            SET status = 'failed',
+                error = 'Application restarted before research job completed.',
+                report_json = NULL
+            WHERE status IN ('queued', 'running')
+            """
+        )
+
+    return cursor.rowcount

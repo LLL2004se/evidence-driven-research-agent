@@ -105,3 +105,28 @@ def test_cache_page_replaces_existing_page(test_db):
 
     assert page["title"] == "New Title"
     assert page["text"] == "New content"
+
+def test_recover_interrupted_jobs(test_db):
+    storage.create_job("job-004", "Running research")
+    storage.create_job("job-005", "Queued research")
+    storage.create_job("job-006", "Completed research")
+
+    storage.update_job("job-004", "running")
+    storage.update_job("job-006", "completed", report={"summary": "Done"})
+
+    storage.recover_interrupted_jobs()
+
+    running_job = storage.get_job("job-004")
+    queued_job = storage.get_job("job-005")
+    completed_job = storage.get_job("job-006")
+
+    assert running_job["status"] == "failed"
+    assert "restart" in running_job["error"].lower()
+
+    assert queued_job["status"] == "failed"
+    assert "restart" in queued_job["error"].lower()
+
+    assert completed_job["status"] == "completed"
+    assert completed_job["report"] == {"summary": "Done"}
+
+

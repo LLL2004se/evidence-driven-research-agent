@@ -7,7 +7,13 @@ from fastapi.responses import PlainTextResponse
 
 from app.config import settings
 from app.schemas import ResearchRequest
-from app.database.storage import initialize, create_job, update_job, get_job
+from app.database.storage import (
+    initialize,
+    create_job,
+    update_job,
+    get_job,
+    recover_interrupted_jobs,
+)
 from app.agent.runner import run_research
 
 
@@ -22,6 +28,15 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     initialize()
+
+    recovered_jobs = recover_interrupted_jobs()
+
+    if recovered_jobs:
+        logger.warning(
+            "Recovered interrupted research jobs | count=%s",
+            recovered_jobs,
+        )
+
     yield
 
 app = FastAPI(title="Evidence-Driven Research Agent", version="1.0.0", lifespan=lifespan)

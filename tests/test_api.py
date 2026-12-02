@@ -8,6 +8,7 @@ import app.main as main
 @pytest.fixture
 def client(monkeypatch):
     monkeypatch.setattr(main, "initialize", lambda: None)
+    monkeypatch.setattr(main, "recover_interrupted_jobs", lambda: 0)
 
     with TestClient(main.app) as test_client:
         yield test_client
