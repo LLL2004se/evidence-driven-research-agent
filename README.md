@@ -1,93 +1,246 @@
 # Evidence-Driven Research Agent
 
-An evidence-driven technical research agent built with FastAPI, Python, SQLite and an OpenAI-compatible LLM API.
+An AI-powered research application that searches the web, gathers supporting evidence, verifies claims, identifies contradictions, and generates structured research reports with citations.
+
+<p align="center">
+  <a href="https://evidence-driven-research-agent.onrender.com">Live Application</a> •
+  <a href="https://evidence-driven-research-agent.onrender.com/docs">API Documentation</a>
+</p>
+
+---
+
+## Overview
+
+The Evidence-Driven Research Agent is designed to make AI-generated research more transparent and reliable.
+
+Instead of simply generating answers, the system retrieves relevant information, evaluates claims against available evidence, validates citations, and highlights unsupported findings.
+
+Users can submit research questions through a web interface and receive structured reports.
 
 ## Features
 
-- Bounded research planning (maximum four subquestions)
-- Approved-domain URL allowlist
-- Optional Tavily search integration
-- HTTP fetching, HTML extraction and SQLite page caching
-- Evidence records with URL, title, retrieval timestamp and stable ID
-- LLM-based research synthesis
-- Citation ID validation
-- LLM-assisted claim verification against cited evidence
-- Supported, partially supported, unsupported and unverifiable claim statuses
-- Flagged summaries and findings requiring manual review
-- Contradiction and limitation reporting
-- Asynchronous FastAPI research job API
-- JSON status endpoint and Markdown report export
-- Execution trace and automated tests
+- **AI-Powered Research:** Uses Groq-powered language models to assist with research and report generation.
+- **Web Search:** Retrieves relevant information using the Tavily search API.
+- **Evidence Collection:** Organizes retrieved sources and evidence excerpts.
+- **Claim Verification:** Checks whether research claims are supported by the available evidence.
+- **Citation Validation:** Identifies and validates citations.
+- **Contradiction Detection:** Highlights conflicting information.
+- **Uncertainty Identification:** Reports unsupported claims and insufficient evidence.
+- **Asynchronous Processing:** Processes research jobs in the background.
+- **Interactive Web Interface:** Submit questions and view research reports.
+- **Report Export:** Download generated research reports.
+- **Database Support:** SQLite for local development and PostgreSQL for deployment.
+- **API Documentation:** Interactive Swagger documentation.
 
-## Important Scope and Limitations
+## Technology Stack
 
-This is a working portfolio project, not a production-ready research platform.
+| Category | Technologies |
+|---|---|
+| Language | Python |
+| Backend | FastAPI |
+| AI / LLM | Groq API |
+| Web Search | Tavily API |
+| Validation | Pydantic |
+| Database | PostgreSQL, SQLite |
+| Frontend | HTML, CSS, JavaScript |
+| Testing | Pytest |
+| Deployment | Render |
 
-Without `TAVILY_API_KEY`, the agent uses supplied seed URLs or URLs included in the research request.
+## Architecture
 
-Without `LLM_API_KEY`, the agent can collect evidence but cannot perform LLM-based synthesis and claim verification.
-
-Citation validation checks whether referenced evidence IDs exist. LLM-based claim verification evaluates whether claims are supported by their cited evidence, but it is not a guarantee of factual correctness. Human review and a labeled evaluation dataset are still necessary.
-
-Webpage content is treated as untrusted input. The fetcher restricts requests to configured source domains and rechecks redirect destinations.
-
-Do not expose this service publicly without additional SSRF protection, authentication, rate limiting, concurrency controls, file-size limits and network-egress restrictions.
-
-## Setup (Windows CMD)
-
-```cmd
-python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
-copy .env.example .env
+```text
+                 User
+                   |
+                   v
+          Web Interface
+                   |
+                   v
+             FastAPI API
+                   |
+                   v
+          Research Job Manager
+                   |
+                   v
+            Research Engine
+                   |
+          +--------+--------+
+          |                 |
+          v                 v
+      Tavily Search      Groq LLM
+          |                 |
+          v                 v
+     Evidence Sources   AI Analysis
+          |                 |
+          +--------+--------+
+                   |
+                   v
+          Claim Verification
+                   |
+                   v
+          Citation Validation
+                   |
+                   v
+        Structured Research Report
+                   |
+          +--------+--------+
+          |                 |
+          v                 v
+       Database         User Interface
 ```
 
-Edit `.env` and configure your API keys if available. Never commit `.env` or expose API keys.
+## Project Structure
 
-## Run
+```text
+evidence-driven-research-agent/
+│
+├── app/
+│   ├── database/
+│   │   └── storage.py
+│   ├── verification/
+│   │   └── verifier.py
+│   ├── schemas.py
+│   ├── main.py
+│   ├── config.py
+│   ├── static/
+│   │   └── index.html
+│   └── ...
+│
+├── tests/
+│   ├── test_api.py
+│   ├── test_storage.py
+│   ├── test_verifier.py
+│   └── ...
+│
+├── .env.example
+├── .gitignore
+├── requirements.txt
+└── README.md
+```
 
-```cmd
+## Getting Started
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/LLL2004se/evidence-driven-research-agent.git
+
+cd evidence-driven-research-agent
+```
+
+### 2. Create a virtual environment
+
+**Windows:**
+
+```bash
+python -m venv .venv
+
+.venv\Scripts\activate
+```
+
+**Linux / macOS:**
+
+```bash
+python3 -m venv .venv
+
+source .venv/bin/activate
+```
+
+### 3. Install dependencies
+
+```bash
+pip install -r requirements.txt
+```
+
+### 4. Configure environment variables
+
+Create a `.env` file in the project root using `.env.example` as a reference.
+
+Configure the required API credentials:
+
+```env
+GROQ_API_KEY=your_groq_api_key
+TAVILY_API_KEY=your_tavily_api_key
+DATABASE_URL=
+```
+
+For local development, leave `DATABASE_URL` empty to use SQLite.
+
+For PostgreSQL deployment, configure your PostgreSQL connection string through the deployment platform's environment variables.
+
+**Important:** Never commit your `.env` file or expose API keys publicly.
+
+### 5. Run the application
+
+```bash
 uvicorn app.main:app --reload
 ```
 
-Open: http://127.0.0.1:8000/docs
+### 6. Open the application
 
-## Example Research Request
+- Web Interface: http://127.0.0.1:8000
+- Swagger API Docs: http://127.0.0.1:8000/docs
+- Health Check: http://127.0.0.1:8000/health
+
+## API Endpoints
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/` | Web application |
+| GET | `/health` | Application health check |
+| POST | `/research` | Submit a research request |
+| GET | `/research/{job_id}` | Retrieve research job status and results |
+| GET | `/research/{job_id}/report` | Download research report |
+
+### Example Research Request
 
 ```json
 {
-  "question": "Compare Qdrant and Weaviate for metadata filtering in enterprise RAG applications.",
-  "domain": "vector database documentation",
-  "source_urls": [
-    "https://qdrant.tech/documentation/",
-    "https://docs.weaviate.io/"
-  ]
+  "question": "Explain how PostgreSQL stores and retrieves relational data.",
+  "domain": "technical research",
+  "source_urls": []
 }
 ```
 
-Submit the request to:
+Submit the request through `POST /research`.
 
-`POST /research`
+The API returns a research job ID that can be used to retrieve the job's status and results.
 
-Check job status:
+## Running Tests
 
-`GET /research/{job_id}`
+Run the complete test suite:
 
-Download the Markdown report:
-
-`GET /research/{job_id}/report`
-
-## Tests
-
-```cmd
+```bash
 python -m pytest -v
 ```
 
-## Future Engineering Milestones
+## Live Deployment
 
-1. Improve query-specific source discovery and domain approval.
-2. Improve evidence-level claim verification and contradiction detection.
-3. Build a labeled evaluation dataset and compare against a one-shot baseline.
-4. Add retry budgets and checkpoint recovery.
-5. Add structured logging, rate limits and deployment hardening.
-6. Evaluate retrieval quality, citation precision and claim verification accuracy.
+**Live Application:**  
+https://evidence-driven-research-agent.onrender.com
+
+**Swagger Documentation:**  
+https://evidence-driven-research-agent.onrender.com/docs
+
+The application is deployed on Render with PostgreSQL database support.
+
+## Future Improvements
+
+- Multi-agent research orchestration.
+- Advanced source credibility scoring.
+- Semantic search using vector databases.
+- Improved evidence ranking and retrieval.
+- More comprehensive fact-checking.
+- Research history and user authentication.
+- Additional export formats such as PDF.
+
+## Project Goals
+
+The primary goal is to improve the reliability and transparency of AI-assisted research by connecting generated claims to supporting evidence and clearly identifying uncertainty.
+
+## License
+
+This project is available under the MIT License. If you intend to use this license, add a corresponding `LICENSE` file to the repository.
+
+---
+
+**Built with Python, FastAPI, Groq, and Tavily.**
