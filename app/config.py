@@ -6,6 +6,7 @@ class Settings(BaseSettings):
     llm_api_key: str = ""
     llm_model: str = "gpt-4o-mini"
     database_path: str = "data/research.db"
+    database_url: str = ""
     max_subquestions: int = 4
     max_pages: int = 8
     max_revision_cycles: int = 2
