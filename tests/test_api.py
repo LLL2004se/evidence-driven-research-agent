@@ -104,7 +104,7 @@ def test_unknown_job_returns_404(client, monkeypatch):
     assert response.status_code == 404
 
 
-def test_execute_job_records_unexpected_failure(monkeypatch):
+def test_execute_job_records_unexpected_failure(monkeypatch, caplog):
     saved = {}
 
     def fake_update_job(job_id, status, report=None, error=None):
@@ -134,3 +134,7 @@ def test_execute_job_records_unexpected_failure(monkeypatch):
     assert saved["status"] == "failed"
     assert "RuntimeError" in saved["error"]
     assert "Simulated research failure" in saved["error"]
+
+    assert "Research job failed" in caplog.text
+    assert "test-job-456" in caplog.text
+    assert "Simulated research failure" in caplog.text

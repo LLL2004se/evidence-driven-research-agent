@@ -1,13 +1,23 @@
+import logging
 from contextlib import asynccontextmanager
-from pathlib import Path
 from uuid import uuid4
-import asyncio
+
 from fastapi import FastAPI, HTTPException, BackgroundTasks
 from fastapi.responses import PlainTextResponse
+
 from app.config import settings
 from app.schemas import ResearchRequest
 from app.database.storage import initialize, create_job, update_job, get_job
 from app.agent.runner import run_research
+
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
+)
+
+logger = logging.getLogger(__name__)
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -16,16 +26,44 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Evidence-Driven Research Agent", version="1.0.0", lifespan=lifespan)
 
+
 async def execute_job(job_id: str, payload: ResearchRequest):
+    logger.info("Research job started | job_id=%s", job_id)
     update_job(job_id, "running")
+
     try:
         report, trace = await run_research(
-            payload.question, payload.domain, [str(u) for u in payload.source_urls]
+            payload.question,
+            payload.domain,
+            [str(u) for u in payload.source_urls],
         )
+
         report["execution_trace"] = trace
-        update_job(job_id, report["status"], report=report)
+
+        update_job(
+            job_id,
+            report["status"],
+            report=report,
+        )
+
+        logger.info(
+            "Research job finished | job_id=%s | status=%s",
+            job_id,
+            report["status"],
+        )
+
     except Exception as exc:
-        update_job(job_id, "failed", error=f"{type(exc).__name__}: {str(exc)[:500]}")
+        logger.exception(
+            "Research job failed | job_id=%s",
+            job_id,
+        )
+
+        update_job(
+            job_id,
+            "failed",
+            error=f"{type(exc).__name__}: {str(exc)[:500]}",
+        )
+
 
 @app.get("/health")
 def health():
