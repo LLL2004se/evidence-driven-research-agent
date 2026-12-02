@@ -1,6 +1,4 @@
-import hashlib
-import re
-from urllib.parse import urlparse
+
 import hashlib
 import re
 from urllib.parse import urlparse
@@ -16,6 +14,27 @@ STOP_WORDS = {
     "were", "what", "when", "where", "which", "while", "who",
     "why", "will", "with", "would", "your",
 }
+
+BOILERPLATE_PATTERNS = [
+    r"\bDOC_PATHS\b",
+    r"\bfeedback\b",
+    r"\btable of contents\b",
+    r"\bskip to (main )?content\b",
+    r"\bprivacy policy\b",
+    r"\bterms of (use|service)\b",
+    r"\bcopyright\b",
+    r"\ball rights reserved\b",
+    r"\brelated (articles|links|resources)\b",
+    r"\bprevious page\b",
+    r"\bnext page\b",
+]
+
+CODE_PATTERNS = [
+    r"\b(import|from)\s+[a-zA-Z_][\w.]*",
+    r"\b(def|class)\s+\w+\s*[\(:]",
+    r"\b[A-Z_]{3,}\s*=",
+    r"[\[\]{};]{2,}",
+]
 
 
 def tokenize(text: str) -> set[str]:
@@ -40,6 +59,26 @@ def split_sentences(text: str) -> list[str]:
     ]
 
 
+def is_boilerplate(sentence: str) -> bool:
+    """Reject common navigation, code, and documentation noise."""
+    text = sentence.strip()
+    lower_text = text.lower()
+
+    if len(tokenize(text)) < 6:
+        return True
+
+    if sum(char in "{}[]<>;|" for char in text) > 8:
+        return True
+
+    if any(re.search(pattern, lower_text) for pattern in BOILERPLATE_PATTERNS):
+        return True
+
+    if any(re.search(pattern, text) for pattern in CODE_PATTERNS):
+        return True
+
+    return False
+
+
 def score_sentence(sentence: str, question_terms: set[str]) -> int:
     """Score a sentence using lexical term overlap."""
     sentence_terms = tokenize(sentence)
@@ -47,9 +86,7 @@ def score_sentence(sentence: str, question_terms: set[str]) -> int:
     if not sentence_terms or not question_terms:
         return 0
 
-    overlap = sentence_terms & question_terms
-
-    return len(overlap)
+    return len(sentence_terms & question_terms)
 
 
 def extract_evidence(
@@ -58,7 +95,7 @@ def extract_evidence(
 ) -> list[dict]:
     """Extract relevant, traceable excerpts from fetched pages.
 
-    Uses deterministic lexical relevance scoring.
+    Uses deterministic lexical relevance scoring and heuristic filtering.
     This is not semantic similarity or factual verification.
     """
     question_terms = tokenize(question)
@@ -83,14 +120,15 @@ def extract_evidence(
 
             seen_sentences.add(normalized)
 
+            if is_boilerplate(sentence):
+                continue
+
             score = score_sentence(sentence, question_terms)
 
             if score > 0:
                 ranked.append((score, index, sentence))
 
-        ranked.sort(
-            key=lambda item: (-item[0], item[1])
-        )
+        ranked.sort(key=lambda item: (-item[0], item[1]))
 
         selected = [
             sentence

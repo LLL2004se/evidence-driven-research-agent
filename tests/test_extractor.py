@@ -87,3 +87,50 @@ def test_extract_evidence_prioritizes_relevant_sentences():
 
     assert len(evidence) == 1
     assert "retrieval augmented generation" in evidence[0]["excerpt"].lower()
+
+
+from app.research.extractor import is_boilerplate
+
+
+def test_is_boilerplate_rejects_documentation_paths():
+    sentence = (
+        'DOC_PATHS = ["oss/python/langchain/agents", '
+        '"oss/python/langchain/tools"]'
+    )
+
+    assert is_boilerplate(sentence)
+
+
+def test_is_boilerplate_rejects_code_like_content():
+    sentence = (
+        "import langchain.tools and from langchain.agents "
+        "import create_agent for application setup"
+    )
+
+    assert is_boilerplate(sentence)
+
+
+def test_extract_evidence_keeps_useful_rag_explanation():
+    pages = [
+        {
+            "url": "https://example.com/rag",
+            "title": "RAG explanation",
+            "retrieved_at": "2026-12-02T00:00:00+00:00",
+            "text": (
+                "DOC_PATHS = documentation navigation entries. "
+                "Retrieval augmented generation grounds language model "
+                "responses in relevant external documents. "
+                "This retrieval process can reduce hallucinations by "
+                "providing factual context during answer generation."
+            ),
+        }
+    ]
+
+    evidence = extract_evidence(
+        pages,
+        "How does retrieval augmented generation reduce hallucinations?",
+    )
+
+    assert len(evidence) == 1
+    assert "grounds language model responses" in evidence[0]["excerpt"]
+    assert "DOC_PATHS" not in evidence[0]["excerpt"]
