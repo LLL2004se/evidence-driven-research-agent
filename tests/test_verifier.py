@@ -436,3 +436,74 @@ async def test_verify_claims_includes_all_factual_sections(monkeypatch):
         claim["status"] == "unverifiable"
         for claim in claims
     )
+
+@pytest.mark.anyio
+async def test_verifier_reports_http_api_errors(monkeypatch):
+    import httpx
+    from unittest.mock import AsyncMock
+
+    class MockResponse:
+        status_code = 429
+        text = '{"error": {"message": "Rate limit exceeded"}}'
+
+        def raise_for_status(self):
+            request = httpx.Request(
+                "POST",
+                "https://api.example.com/chat/completions",
+            )
+
+            response = httpx.Response(
+                self.status_code,
+                text=self.text,
+                request=request,
+            )
+
+            raise httpx.HTTPStatusError(
+                "Rate limit exceeded",
+                request=request,
+                response=response,
+            )
+
+    mock_client = AsyncMock()
+    mock_client.post.return_value = MockResponse()
+
+    class MockAsyncClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return mock_client
+
+        async def __aexit__(self, *args):
+            pass
+
+    monkeypatch.setattr(
+        "app.verification.verifier.httpx.AsyncClient",
+        MockAsyncClient,
+    )
+
+    monkeypatch.setattr(settings, "llm_api_key", "test-key")
+
+    report = {
+        "summary": "Qdrant supports filtering [ev-123].",
+        "findings": [],
+    }
+
+    evidence = [
+        {
+            "id": "ev-123",
+            "title": "Qdrant documentation",
+            "url": "https://qdrant.tech",
+            "excerpt": "Qdrant supports filtering.",
+        }
+    ]
+
+    claims, issues = await verify_claims(report, evidence)
+
+    assert len(claims) == 1
+    assert claims[0]["status"] == "unverifiable"
+
+    assert any(
+        "429" in issue and "Rate limit exceeded" in issue
+        for issue in issues
+    )
