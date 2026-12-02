@@ -261,6 +261,10 @@ async def run_research(
 
     trace = state.trace + [
         {
+            "step": "search",
+            "errors": state.errors,
+        },
+        {
             "step": "citation_validation",
             "issues": citation_issues,
         },

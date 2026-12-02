@@ -152,3 +152,71 @@ def test_final_report_includes_answer_status(monkeypatch):
     )
 
     assert report["answer_status"] == "partially_answered"
+
+def test_search_failure_is_recorded_in_trace(monkeypatch):
+    async def fake_search_web(*args, **kwargs):
+        raise RuntimeError("Search service unavailable")
+
+    async def fake_fetch_page(url, domains):
+        return {
+            "url": url,
+            "title": "Test page",
+            "content": "Test content",
+        }
+
+    async def fake_synthesize(question, evidence):
+        return {
+            "answer_status": "partially_answered",
+            "summary": "A partial answer.",
+            "findings": [],
+            "contradictions": [],
+            "unknowns": [],
+            "limitations": [],
+            "citation_ids": [],
+        }
+
+    monkeypatch.setattr(
+        runner, "plan_questions",
+        lambda question, domain: ["What is RAG?"]
+    )
+    monkeypatch.setattr(runner, "search_web", fake_search_web)
+    monkeypatch.setattr(runner, "fetch_page", fake_fetch_page)
+    monkeypatch.setattr(
+        runner, "extract_evidence",
+        lambda pages, question: [],
+    )
+    monkeypatch.setattr(runner, "synthesize", fake_synthesize)
+    monkeypatch.setattr(
+        runner, "validate_synthesis_citations",
+        lambda report, evidence: [],
+    )
+    monkeypatch.setattr(
+        runner, "verify_citations",
+        lambda report, evidence: (report, []),
+    )
+    monkeypatch.setattr(
+        runner, "verify_claims",
+        lambda report, evidence: asyncio.sleep(0, result=([], [])),
+    )
+    monkeypatch.setattr(
+        runner, "basic_claim_warnings", lambda text: []
+    )
+    monkeypatch.setattr(
+        runner, "separate_findings", lambda claims: ([], [])
+    )
+
+    report, trace = asyncio.run(
+        runner.run_research(
+            "What is RAG?",
+            "AI",
+            ["https://example.com/docs"],
+        )
+    )
+
+    search_errors = [
+        item for item in trace
+        if item.get("step") == "search"
+    ]
+
+    assert len(search_errors) == 1
+    assert "RuntimeError" in str(search_errors[0])
