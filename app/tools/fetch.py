@@ -64,6 +64,7 @@ def allowed_url(url: str, allowed_domains: set[str]) -> bool:
     )
 
 
+
 def is_useful_content_block(element) -> bool:
     """Reject blocks dominated by navigation links or boilerplate."""
     text = element.get_text(" ", strip=True)
@@ -78,7 +79,15 @@ def is_useful_content_block(element) -> bool:
     links = element.find_all("a")
     words = text.split()
 
-    if words and len(links) >= 3:
+    # Reject individual navigation links.
+    if element.name == "li" and len(links) == 1:
+        link_text = links[0].get_text(" ", strip=True).strip()
+
+        if link_text and len(link_text) / max(len(text), 1) > 0.7:
+            return False
+
+    # Reject containers dominated by linked text.
+    if words and len(links) >= 2:
         linked_text = " ".join(
             link.get_text(" ", strip=True)
             for link in links
@@ -88,6 +97,7 @@ def is_useful_content_block(element) -> bool:
             return False
 
     return True
+
 
 
 def extract_clean_text(html: str, max_chars: int = 16000) -> str:
