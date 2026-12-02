@@ -138,3 +138,31 @@ def test_execute_job_records_unexpected_failure(monkeypatch, caplog):
     assert "Research job failed" in caplog.text
     assert "test-job-456" in caplog.text
     assert "Simulated research failure" in caplog.text
+
+def test_execute_job_handles_initial_status_update_failure(monkeypatch):
+    calls = []
+
+    def fake_update_job(job_id, status, report=None, error=None):
+        calls.append(status)
+
+        if status == "running":
+            raise RuntimeError("Database update failed")
+
+    async def fake_run_research(question, domain, source_urls):
+        raise AssertionError("Research should not start")
+
+    monkeypatch.setattr(main, "update_job", fake_update_job)
+    monkeypatch.setattr(main, "run_research", fake_run_research)
+
+    from app.schemas import ResearchRequest
+    import asyncio
+
+    payload = ResearchRequest(
+        question="What is retrieval augmented generation?",
+        domain="AI",
+        source_urls=[],
+    )
+
+    asyncio.run(main.execute_job("test-job-789", payload))
+
+    assert calls == ["running", "failed"]

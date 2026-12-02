@@ -29,9 +29,10 @@ app = FastAPI(title="Evidence-Driven Research Agent", version="1.0.0", lifespan=
 
 async def execute_job(job_id: str, payload: ResearchRequest):
     logger.info("Research job started | job_id=%s", job_id)
-    update_job(job_id, "running")
 
     try:
+        update_job(job_id, "running")
+
         report, trace = await run_research(
             payload.question,
             payload.domain,
@@ -58,11 +59,17 @@ async def execute_job(job_id: str, payload: ResearchRequest):
             job_id,
         )
 
-        update_job(
-            job_id,
-            "failed",
-            error=f"{type(exc).__name__}: {str(exc)[:500]}",
-        )
+        try:
+            update_job(
+                job_id,
+                "failed",
+                error=f"{type(exc).__name__}: {str(exc)[:500]}",
+            )
+        except Exception:
+            logger.exception(
+                "Failed to save research job failure | job_id=%s",
+                job_id,
+            )
 
 
 @app.get("/health")
