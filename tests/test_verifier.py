@@ -377,3 +377,62 @@ async def test_malformed_llm_verifier_responses(
     assert len(claims) == 1
     assert claims[0]["status"] == expected_status
     assert any(expected_issue in issue for issue in issues)
+
+def test_inline_citations_in_all_factual_sections():
+    report = {
+        "summary": "Summary [ev-1].",
+        "findings": ["Finding [ev-2]."],
+        "contradictions": ["Contradiction [ev-3]."],
+        "unknowns": ["Unknown [ev-4]."],
+        "limitations": ["Limitation [ev-5]."],
+        "citation_ids": [],
+    }
+
+    evidence = [
+        {"id": "ev-1"},
+        {"id": "ev-2"},
+        {"id": "ev-3"},
+        {"id": "ev-4"},
+        {"id": "ev-5"},
+    ]
+
+    updated_report, issues = verify_citations(report, evidence)
+
+    assert updated_report["citation_ids"] == [
+        "ev-1",
+        "ev-2",
+        "ev-3",
+        "ev-4",
+        "ev-5",
+    ]
+    assert issues == []
+
+
+@pytest.mark.anyio
+async def test_verify_claims_includes_all_factual_sections(monkeypatch):
+    monkeypatch.setattr(settings, "llm_api_key", "")
+
+    report = {
+        "summary": "Summary claim.",
+        "findings": ["Finding claim."],
+        "contradictions": ["Contradiction claim."],
+        "unknowns": ["Unknown claim."],
+        "limitations": ["Limitation claim."],
+    }
+
+    claims, issues = await verify_claims(report, [])
+
+    assert [claim["section"] for claim in claims] == [
+        "summary",
+        "finding",
+        "contradiction",
+        "unknown",
+        "limitation",
+    ]
+
+    assert len(claims) == 5
+
+    assert all(
+        claim["status"] == "unverifiable"
+        for claim in claims
+    )

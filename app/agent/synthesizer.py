@@ -22,13 +22,15 @@ EVIDENCE RULES:
 CITATION RULES:
 1. EVERY factual sentence in the summary MUST contain at least one
    relevant evidence ID in square brackets.
-2. EVERY factual finding MUST contain relevant evidence IDs.
-3. Use only IDs supplied in the evidence.
-4. Cite evidence that directly supports each statement.
-5. Do not invent or guess evidence IDs.
-6. The citation_ids array must contain every ID used in the report,
+2. EVERY non-empty item in findings, contradictions, unknowns, and
+   limitations MUST contain at least one relevant evidence ID.
+3. Use only evidence IDs supplied in the evidence.
+4. Never invent evidence IDs or citations.
+5. Place citations directly in the sentence or item they support.
+6. Do not cite evidence that does not support the statement.
+7. The citation_ids array must contain every ID used in the report,
    without duplicates.
-7. Never leave citation_ids empty when factual claims are supported
+8. Never leave citation_ids empty when factual claims are supported
    by supplied evidence.
 
 OUTPUT RULES:
@@ -72,7 +74,12 @@ def validate_synthesis_citations(
         ("summary", result.get("summary", "")),
     ]
 
-    for field in ["findings", "contradictions"]:
+    for field in [
+        "findings",
+        "contradictions",
+        "unknowns",
+        "limitations",
+    ]:
         items = result.get(field, [])
 
         if isinstance(items, list):
@@ -226,10 +233,17 @@ RETRY REQUIREMENTS:
 Your previous response failed citation validation.
 
 Correct every reported citation problem.
-Every factual summary sentence and finding must contain
-a valid evidence ID in square brackets.
+
+Every factual sentence in the summary and every non-empty item
+in findings, contradictions, unknowns, and limitations must
+contain a valid evidence ID in square brackets.
+
 Use ONLY IDs present in the supplied evidence.
 Do not invent IDs.
+Do not remove relevant evidence.
+Ensure citation_ids contains every used evidence ID,
+without duplicates.
+
 Return corrected JSON only.
 """
 
@@ -288,6 +302,8 @@ Return corrected JSON only.
                         result["summary"],
                         *result["findings"],
                         *result["contradictions"],
+                        *result["unknowns"],
+                        *result["limitations"],
                     ]
 
                     for section in sections:

@@ -179,3 +179,36 @@ async def test_synthesizer_fails_closed_after_two_invalid_responses(monkeypatch)
     assert result["citation_ids"] == []
     assert result["findings"] == []
     assert "No citation-compliant synthesis" in result["summary"]
+
+def test_missing_citation_in_unknowns_is_rejected():
+    result = valid_response()
+    result["unknowns"] = [
+        "The exact retrieval latency is unknown."
+    ]
+
+    issues = validate_synthesis_citations(
+        result,
+        EVIDENCE,
+    )
+
+    assert any(
+        "Missing citation in unknowns" in issue
+        for issue in issues
+    )
+
+
+def test_missing_citation_in_limitations_is_rejected():
+    result = valid_response()
+    result["limitations"] = [
+        "The evidence covers only one retrieval approach."
+    ]
+
+    issues = validate_synthesis_citations(
+        result,
+        EVIDENCE,
+    )
+
+    assert any(
+        "Missing citation in limitations" in issue
+        for issue in issues
+    )

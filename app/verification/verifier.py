@@ -95,11 +95,21 @@ def verify_citations(report: dict, evidence: list[dict]) -> tuple[dict, list[str
                 f"Unknown citation ID removed: {citation_id}"
             )
 
-    # Collect inline citations from factual report sections.
+    # Collect inline citations from all factual report sections.
     sections = [report.get("summary", "")]
 
-    sections.extend(report.get("findings", []))
-    sections.extend(report.get("contradictions", []))
+    for section_name in (
+        "findings",
+        "contradictions",
+        "unknowns",
+        "limitations",
+    ):
+        section_items = report.get(section_name, [])
+
+        if isinstance(section_items, list):
+            sections.extend(section_items)
+        elif isinstance(section_items, str):
+            sections.append(section_items)
 
     for content in sections:
         if not isinstance(content, str):
@@ -160,10 +170,20 @@ async def verify_claims(
         ("summary", report.get("summary", "")),
     ]
 
-    report_sections.extend(
-        ("finding", finding)
-        for finding in report.get("findings", [])
-    )
+    for section_name, claim_section in (
+        ("findings", "finding"),
+        ("contradictions", "contradiction"),
+        ("unknowns", "unknown"),
+        ("limitations", "limitation"),
+    ):
+        section_items = report.get(section_name, [])
+
+        if isinstance(section_items, list):
+            report_sections.extend(
+                (claim_section, item) for item in section_items
+            )
+        elif isinstance(section_items, str):
+            report_sections.append((claim_section, section_items))
 
     for section, text in report_sections:
         if not isinstance(text, str) or not text.strip():
