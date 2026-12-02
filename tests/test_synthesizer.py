@@ -3,6 +3,8 @@ import json
 
 import pytest
 
+from app.agent.synthesizer import validate_response
+validate_response,
 from app.agent.synthesizer import (
     synthesize,
     validate_synthesis_citations,
@@ -22,6 +24,7 @@ EVIDENCE = [
 
 def valid_response():
     return {
+        "answer_status": "answered",
         "summary": "RAG retrieves external information before generation [ev-123].",
         "findings": [
             "RAG uses a retrieval step before generation [ev-123]."
@@ -212,3 +215,37 @@ def test_missing_citation_in_limitations_is_rejected():
         "Missing citation in limitations" in issue
         for issue in issues
     )
+
+def test_valid_answer_status_is_accepted():
+    validate_response(valid_response())
+
+
+@pytest.mark.parametrize(
+    "status",
+    [
+        "answered",
+        "partially_answered",
+        "insufficient_evidence",
+    ],
+)
+def test_all_supported_answer_statuses_are_accepted(status):
+    result = valid_response()
+    result["answer_status"] = status
+
+    validate_response(result)
+
+
+def test_invalid_answer_status_is_rejected():
+    result = valid_response()
+    result["answer_status"] = "verified"
+
+    with pytest.raises(ValueError, match="Invalid answer_status"):
+        validate_response(result)
+
+
+def test_missing_answer_status_is_rejected():
+    result = valid_response()
+    del result["answer_status"]
+
+    with pytest.raises(ValueError, match="answer_status"):
+        validate_response(result)

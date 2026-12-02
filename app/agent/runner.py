@@ -32,17 +32,31 @@ DEFAULT_SOURCES = [
 def determine_verification_status(
     evidence: list[dict],
     claim_verifications: list[dict],
+    answer_status: str = "answered",
 ) -> str:
     if not evidence:
         return "insufficient_evidence"
+
+    if answer_status == "insufficient_evidence":
+        return "insufficient_evidence"
+
+    if answer_status == "partially_answered":
+        return "partially_verified"
+
     if not claim_verifications:
         return "not_evaluated"
 
-    statuses = {claim.get("status") for claim in claim_verifications}
+    statuses = {
+        claim.get("status")
+        for claim in claim_verifications
+    }
+
     if statuses == {"supported"}:
         return "verified"
+
     if statuses & {"unsupported", "unverifiable"}:
         return "needs_review"
+
     return "partially_verified"
 
 
@@ -196,15 +210,19 @@ async def run_research(
     verification_status = determine_verification_status(
         state.evidence,
         claim_verifications,
+        raw_report.get("answer_status", "insufficient_evidence"),
     )
+        
     # Build final report.
     report = {
         "question": question,
+        "answer_status": raw_report.get(
+        "answer_status",
+        "insufficient_evidence",),
         "summary": raw_report.get("summary", ""),
         "flagged_summary": flagged_summary,
         "findings": verified_findings,
         "flagged_findings": flagged_findings,
-        "flagged_summary": flagged_summary,
         "contradictions": raw_report.get("contradictions", []),
         "unknowns": raw_report.get("unknowns", []),
         "limitations": raw_report.get("limitations", []),

@@ -37,6 +37,7 @@ OUTPUT RULES:
 Return ONLY valid JSON with exactly these keys:
 
 {
+  "answer_status": "answered",
   "summary": "A concise summary with citations [ev-123].",
   "findings": [
     "A factual finding with evidence [ev-123]."
@@ -46,6 +47,18 @@ Return ONLY valid JSON with exactly these keys:
   "limitations": [],
   "citation_ids": ["ev-123"]
 }
+
+ANSWER STATUS RULES:
+1. Use "answered" only when the evidence directly addresses the
+   main research question.
+2. Use "partially_answered" when the evidence addresses some,
+   but not all, important parts of the question.
+3. Use "insufficient_evidence" when the evidence does not
+   meaningfully answer the question.
+4. Statements explaining that evidence is missing do NOT count
+   as answering the research question.
+5. Never mark a question answered merely because the report
+   contains statements supported by evidence.
 
 All fields must be present.
 findings, contradictions, unknowns, limitations, and citation_ids
@@ -146,6 +159,7 @@ def validate_response(result: dict) -> None:
         raise ValueError("Synthesizer response must be a JSON object.")
 
     required_keys = [
+        "answer_status",
         "summary",
         "findings",
         "contradictions",
@@ -155,13 +169,24 @@ def validate_response(result: dict) -> None:
     ]
 
     for key in required_keys:
-        if key not in result:
-            raise ValueError(
-                f"Synthesizer response is missing required key: {key}"
-            )
+            if key not in result:
+                raise ValueError(
+                    f"Synthesizer response is missing required key: {key}"
+                )
+    
+    if result["answer_status"] not in {
+        "answered",
+        "partially_answered",
+        "insufficient_evidence",
+    }:
+        raise ValueError("Invalid answer_status.")
+
 
     if not isinstance(result["summary"], str):
         raise ValueError("Synthesizer summary must be a string.")
+
+    if not isinstance(result["answer_status"], str):
+        raise ValueError("Synthesizer answer_status must be a string.")
 
     for key in [
         "findings",
@@ -194,6 +219,7 @@ async def synthesize(
 
     if not settings.llm_api_key:
         return {
+            "answer_status": "insufficient_evidence",
             "summary": (
                 "Automated synthesis was skipped because no model API "
                 "key is configured."
