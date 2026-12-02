@@ -285,7 +285,13 @@ async def verify_claims(
                 },
             )
 
-            response.raise_for_status()
+            try:
+                response.raise_for_status()
+            except httpx.HTTPStatusError as exc:
+                raise RuntimeError(
+                    f"Verifier API error {response.status_code}: "
+                    f"{response.text[:2000]}"
+                ) from exc
 
             content = response.json()["choices"][0]["message"]["content"]
             result_data = json.loads(content)
@@ -370,9 +376,20 @@ async def verify_claims(
                     f"Missing verification result for claim {claim['claim_index']}."
                 )
 
+    except httpx.HTTPStatusError as exc:
+        issues.append(
+            f"Claim verification failed: HTTP {exc.response.status_code}: "
+            f"{exc.response.text[:2000]}"
+        )
+
+        for claim in pending:
+            claim["reason"] = (
+                "Automated verification failed; manual review is required."
+            )
+
     except Exception as exc:
         issues.append(
-            f"Claim verification failed: {type(exc).__name__}"
+            f"Claim verification failed: {type(exc).__name__}: {str(exc)[:1000]}"
         )
 
         for claim in pending:
