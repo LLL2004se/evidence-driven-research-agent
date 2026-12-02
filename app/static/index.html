@@ -1,0 +1,182 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Evidence AI | Research Assistant</title>
+<style>
+:root{--bg:#0b1020;--panel:#121a2d;--border:#26334c;--text:#edf2ff;--muted:#9ba9c2;--blue:#648cff;--green:#45d6a0}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,Segoe UI,Arial,sans-serif}
+header{padding:22px 8%;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+.logo{font-size:21px;font-weight:800}.logo span{color:var(--blue)}
+header a{color:var(--muted);text-decoration:none}
+main{max-width:950px;margin:65px auto;padding:0 22px}
+.hero{text-align:center;margin-bottom:38px}
+.tag{color:var(--green);font-size:12px;letter-spacing:2px;font-weight:700}
+h1{font-size:clamp(32px,5vw,48px);margin:15px 0}
+.hero p{color:var(--muted);line-height:1.7}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:25px;margin-bottom:22px}
+label{display:block;font-size:14px;font-weight:700;margin:15px 0 9px}
+textarea,input{width:100%;padding:14px;background:#0b1222;border:1px solid var(--border);border-radius:9px;color:white;font:inherit;outline:none}
+textarea{min-height:115px;resize:vertical}
+textarea:focus,input:focus{border-color:var(--blue)}
+button{border:0;border-radius:9px;padding:13px 22px;background:var(--blue);color:white;font-weight:700;cursor:pointer}
+button:disabled{opacity:.5;cursor:wait}
+#start{width:100%;margin-top:20px;font-size:15px}
+.status{color:var(--green);margin-top:15px;font-size:14px}
+.hidden{display:none}
+h2{font-size:21px;margin-top:0}
+h3{font-size:16px;color:#a9bcff;margin-top:25px}
+.result{line-height:1.8;color:#d5def0;overflow-wrap:anywhere}
+.item{padding:13px;border-bottom:1px solid var(--border)}
+.item:last-child{border:0}
+a{color:#8eacff}
+.pill{display:inline-block;padding:5px 10px;background:#203052;border-radius:20px;font-size:12px}
+footer{text-align:center;padding:35px;color:var(--muted);font-size:12px}
+.error{color:#ff8585}
+</style>
+</head>
+<body>
+<header>
+ <div class="logo">Evidence<span>AI</span></div>
+ <a href="https://github.com/LLL2004se/evidence-driven-research-agent" target="_blank">GitHub ↗</a>
+</header>
+<main>
+ <section class="hero">
+  <div class="tag">AI-POWERED RESEARCH PLATFORM</div>
+  <h1>Research with <span style="color:#789aff">Evidence.</span></h1>
+  <p>Ask a question. Discover relevant sources. Verify claims.<br>Get research reports grounded in evidence.</p>
+ </section>
+
+ <section class="panel">
+  <h2>Start your research</h2>
+  <form id="researchForm">
+   <label for="question">Research question</label>
+   <textarea id="question" minlength="12" maxlength="2000" required placeholder="Example: Explain how retrieval augmented generation improves LLM accuracy..."></textarea>
+   <label for="domain">Research domain</label>
+   <input id="domain" maxlength="120" value="technical research">
+   <label for="sources">Source URLs (optional, one per line)</label>
+   <textarea id="sources" style="min-height:75px" placeholder="https://example.com/article"></textarea>
+   <button id="start" type="submit">Start Research →</button>
+  </form>
+  <div id="status" class="status hidden"></div>
+ </section>
+
+ <section id="results" class="panel hidden">
+  <div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap">
+   <h2>Research report</h2>
+   <span id="verification" class="pill">Processing</span>
+  </div>
+  <div id="report" class="result"></div>
+  <button id="download" class="hidden" style="margin-top:20px">Download report ↓</button>
+ </section>
+</main>
+<footer>Evidence-Driven Research Agent · Built with FastAPI, Groq, Tavily and PostgreSQL</footer>
+
+<script>
+const form=document.getElementById("researchForm");
+const start=document.getElementById("start");
+const statusBox=document.getElementById("status");
+const results=document.getElementById("results");
+const reportBox=document.getElementById("report");
+const verification=document.getElementById("verification");
+const download=document.getElementById("download");
+
+function addText(parent,tag,text){
+ const el=document.createElement(tag);
+ el.textContent=text ?? "";
+ parent.appendChild(el);
+ return el;
+}
+function section(parent,title,items){
+ if(!items || !items.length)return;
+ addText(parent,"h3",title);
+ items.forEach(x=>{
+  const div=addText(parent,"div","• "+(typeof x==="string"?x:JSON.stringify(x)));
+  div.className="item";
+ });
+}
+function showReport(data){
+ reportBox.replaceChildren();
+ addText(reportBox,"h3","Research question");
+ addText(reportBox,"p",data.question);
+ addText(reportBox,"h3","Summary");
+ addText(reportBox,"p",data.summary || "No supported summary was generated.");
+ section(reportBox,"Findings",data.findings);
+ section(reportBox,"Contradictions",data.contradictions);
+ section(reportBox,"Unknowns",data.unknowns);
+ section(reportBox,"Limitations",data.limitations);
+ section(reportBox,"Verification issues",data.verification_issues);
+ section(reportBox,"Flagged findings",data.flagged_findings?.map(x=>`${x.status}: ${x.claim} — ${x.reason}`));
+ if(data.citations?.length){
+  addText(reportBox,"h3","Sources");
+  data.citations.forEach(c=>{
+   const div=document.createElement("div");div.className="item";
+   const a=document.createElement("a");
+   a.href=c.url;a.target="_blank";a.rel="noopener noreferrer";
+   a.textContent=c.title || c.url;
+   div.appendChild(a);
+   addText(div,"div",`Citation: ${c.id}`);
+   reportBox.appendChild(div);
+  });
+ }
+ verification.textContent=data.verification_status || data.status || "Completed";
+}
+async function pollJob(id){
+ for(let i=0;i<180;i++){
+  await new Promise(resolve=>setTimeout(resolve,2000));
+  const response=await fetch(`/research/${id}`);
+  if(!response.ok)throw new Error("Could not retrieve research status.");
+  const job=await response.json();
+  statusBox.textContent="Research status: "+job.status;
+  if(job.status==="completed" || job.status==="partial" || job.status==="insufficient_evidence"){
+   showReport(job.report || {});
+   download.classList.remove("hidden");
+   download.onclick=()=>window.open(`/research/${id}/report`,"_blank");
+   return;
+  }
+  if(job.status==="failed")throw new Error(job.error || "Research failed.");
+ }
+ throw new Error("Research is taking longer than expected. Refresh and check the job status.");
+}
+form.addEventListener("submit",async e=>{
+ e.preventDefault();
+ start.disabled=true;
+ results.classList.remove("hidden");
+ reportBox.replaceChildren();
+ download.classList.add("hidden");
+ verification.textContent="Processing";
+ statusBox.classList.remove("hidden");
+ statusBox.classList.remove("error");
+ statusBox.textContent="Submitting your research...";
+ try{
+  const urls=document.getElementById("sources").value.split("\n").map(x=>x.trim()).filter(Boolean);
+  const response=await fetch("/research",{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({
+    question:document.getElementById("question").value.trim(),
+    domain:document.getElementById("domain").value.trim() || "technical research",
+    source_urls:urls
+   })
+  });
+  if(!response.ok){
+   const error=await response.json();
+   throw new Error(error.detail ? JSON.stringify(error.detail):"Request failed.");
+  }
+  const job=await response.json();
+  statusBox.textContent="Research started. Gathering and verifying evidence...";
+  await pollJob(job.job_id);
+  statusBox.textContent="Research finished.";
+ }catch(error){
+  statusBox.textContent=error.message;
+  statusBox.classList.add("error");
+ }finally{
+  start.disabled=false;
+ }
+});
+</script>
+</body>
+</html>

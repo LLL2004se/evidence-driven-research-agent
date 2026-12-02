@@ -1,6 +1,8 @@
 import logging
 from contextlib import asynccontextmanager
 from uuid import uuid4
+from pathlib import Path
+from fastapi.responses import FileResponse
 
 from fastapi import FastAPI, HTTPException, BackgroundTasks
 from fastapi.responses import PlainTextResponse
@@ -40,6 +42,12 @@ async def lifespan(app: FastAPI):
     yield
 
 app = FastAPI(title="Evidence-Driven Research Agent", version="1.0.0", lifespan=lifespan)
+
+@app.get("/", include_in_schema=False)
+def homepage():
+    return FileResponse(
+        Path(__file__).parent / "static" / "index.html"
+    )
 
 
 async def execute_job(job_id: str, payload: ResearchRequest):
