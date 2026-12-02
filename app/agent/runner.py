@@ -19,6 +19,7 @@ from app.verification.verifier import (
 from app.config import settings
 
 
+
 DEFAULT_SOURCES = [
     "https://qdrant.tech/documentation/",
     "https://docs.pinecone.io/",
@@ -26,6 +27,23 @@ DEFAULT_SOURCES = [
     "https://python.langchain.com/docs/",
     "https://fastapi.tiangolo.com/",
 ]
+
+
+def determine_verification_status(
+    evidence: list[dict],
+    claim_verifications: list[dict],
+) -> str:
+    if not evidence:
+        return "insufficient_evidence"
+    if not claim_verifications:
+        return "not_evaluated"
+
+    statuses = {claim.get("status") for claim in claim_verifications}
+    if statuses == {"supported"}:
+        return "verified"
+    if statuses & {"unsupported", "unverifiable"}:
+        return "needs_review"
+    return "partially_verified"
 
 
 async def run_research(
@@ -175,6 +193,10 @@ async def run_research(
             "reason": summary_verification.get("reason", ""),
         }
 
+    verification_status = determine_verification_status(
+        state.evidence,
+        claim_verifications,
+    )
     # Build final report.
     report = {
         "question": question,
@@ -194,6 +216,7 @@ async def run_research(
     + warnings
 ),
         "citations": citations,
+        "verification_status": verification_status,
         "status": (
             "completed"
             if state.pages and settings.llm_api_key
