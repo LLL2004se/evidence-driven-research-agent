@@ -280,7 +280,13 @@ Return corrected JSON only.
                 },
             )
 
-            response.raise_for_status()
+            try:
+                response.raise_for_status()
+            except httpx.HTTPStatusError as exc:
+                raise RuntimeError(
+                    f"Groq API error {response.status_code}: "
+                    f"{response.text[:2000]}"
+                ) from exc
 
             content = response.json()["choices"][0]["message"]["content"]
             previous_content = content
